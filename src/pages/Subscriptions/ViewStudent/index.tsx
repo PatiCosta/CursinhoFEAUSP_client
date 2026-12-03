@@ -1,7 +1,13 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { PageLayout } from '../../../layouts/PageLayout'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
   Box,
   Button,
   Flex,
@@ -29,11 +35,42 @@ import { useStudents } from '../../../hooks/subscriptions'
 
 export function ViewStudent() {
   const { id } = useParams()
-  const { students, confirmPayment, list } = useStudents()
+  const { students, confirmPayment, cancelSubscription, list } = useStudents()
   const navigate = useNavigate()
   const isLg = useBreakpointValue({ base: false, sm: false, lg: true })
   const toast = useToast()
   const [confirmingTxid, setConfirmingTxid] = useState<string | null>(null)
+  const [toCancel, setToCancel] = useState<{ schoolClassID: string; txid?: string; productName?: string } | null>(null)
+  const [isCanceling, setIsCanceling] = useState(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  async function handleCancelSubscription() {
+    if (!id || !toCancel) return
+    setIsCanceling(true)
+    try {
+      await cancelSubscription(id, toCancel.schoolClassID, toCancel.txid)
+      toast({
+        title: 'Inscrição cancelada',
+        description: 'O status da inscrição agora é Cancelada.',
+        status: 'success',
+        duration: 6000,
+        isClosable: true,
+      })
+      setToCancel(null)
+      await list()
+    } catch (err: any) {
+      const message = err?.response?.data?.error ?? 'Não foi possível cancelar. Tente novamente.'
+      toast({
+        title: 'Erro ao cancelar inscrição',
+        description: message,
+        status: 'error',
+        duration: 6000,
+        isClosable: true,
+      })
+    } finally {
+      setIsCanceling(false)
+    }
+  }
 
   async function handleConfirmPayment(txid: string) {
     if (!id) return
@@ -191,10 +228,13 @@ export function ViewStudent() {
           const isConcluida =
             subscription.paymentStatus === 'CONCLUIDA' ||
             subscription.paymentStatus === 'CONCLUÍDA'
-          const isPending = !isConcluida
+          const isCancelada =
+            subscription.paymentStatus === 'CANCELADA' ||
+            subscription.paymentStatus === 'canceled'
+          const isPending = !isConcluida && !isCancelada
           const isConfirming = confirmingTxid === subscription.txid
-          const statusColor = isConcluida ? 'green' : 'yellow'
-          const statusLabel = isConcluida ? 'Confirmado' : 'Pendente'
+          const statusColor = isCancelada ? 'red' : isConcluida ? 'green' : 'yellow'
+          const statusLabel = isCancelada ? 'Cancelada' : isConcluida ? 'Confirmado' : 'Pendente'
 
           return (
             <Box
@@ -205,7 +245,7 @@ export function ViewStudent() {
               boxShadow="card"
               mb={4}
               borderLeft="4px solid"
-              borderLeftColor={isConcluida ? 'green.400' : 'yellow.400'}
+              borderLeftColor={isCancelada ? 'red.400' : isConcluida ? 'green.400' : 'yellow.400'}
             >
               <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
                 <Subtitle
@@ -239,22 +279,72 @@ export function ViewStudent() {
                 <InfoBox title="Cód. Desconto" info={subscription.codigoDesconto || 'Nenhum'} />
                 <InfoBox title="Método de pagamento" info={subscription.paymentMethod} />
               </Grid>
-              {isPending && (
-                <Button
-                  mt={4}
-                  size="sm"
-                  colorScheme="yellow"
-                  isLoading={isConfirming}
-                  loadingText="Confirmando..."
-                  onClick={() => handleConfirmPayment(subscription.txid)}
-                >
-                  Confirmar pagamento manualmente
-                </Button>
+              {!isCancelada && (
+                <Flex mt={4} gap={3} wrap="wrap">
+                  {isPending && (
+                    <Button
+                      size="sm"
+                      colorScheme="yellow"
+                      isLoading={isConfirming}
+                      loadingText="Confirmando..."
+                      onClick={() => handleConfirmPayment(subscription.txid)}
+                    >
+                      Confirmar pagamento manualmente
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    colorScheme="red"
+                    variant="outline"
+                    onClick={() =>
+                      setToCancel({
+                        schoolClassID: subscription.schoolClassID,
+                        txid: subscription.txid || undefined,
+                        productName: subscription.productName,
+                      })
+                    }
+                  >
+                    Cancelar inscrição
+                  </Button>
+                </Flex>
               )}
             </Box>
           )
         })}
       </Box>
+
+      <AlertDialog
+        isOpen={toCancel !== null}
+        leastDestructiveRef={cancelRef}
+        onClose={() => !isCanceling && setToCancel(null)}
+        isCentered
+      >
+        <AlertDialogOverlay>
+          <AlertDialogContent mx={4}>
+            <AlertDialogHeader fontSize="lg" fontWeight="bold">
+              Cancelar inscrição
+            </AlertDialogHeader>
+            <AlertDialogBody>
+              A inscrição de {student.name}
+              {toCancel?.productName ? ` na turma ${toCancel.productName}` : ''} passará a
+              aparecer como Cancelada. O reembolso, se houver, é feito fora do sistema.
+            </AlertDialogBody>
+            <AlertDialogFooter gap={3}>
+              <Button ref={cancelRef} onClick={() => setToCancel(null)} isDisabled={isCanceling}>
+                Voltar
+              </Button>
+              <Button
+                colorScheme="red"
+                onClick={handleCancelSubscription}
+                isLoading={isCanceling}
+                loadingText="Cancelando..."
+              >
+                Cancelar inscrição
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogOverlay>
+      </AlertDialog>
     </PageLayout>
   )
 }
