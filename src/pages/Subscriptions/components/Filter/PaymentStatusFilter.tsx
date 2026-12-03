@@ -41,9 +41,9 @@ export function PaymentStatusFilter({
         <MenuItem
           isDisabled={isDisabled}
           icon={<Icon as={XCircle} color="red.500" weight="bold" />}
-          onClick={() => handleAddFilter({ key: 'paymentStatus', value: 'canceled' })}
+          onClick={() => handleAddFilter({ key: 'paymentStatus', value: 'CANCELADA' })}
         >
-          Cancelado
+          Cancelada
         </MenuItem>
       </MenuOptionGroup>
     </>

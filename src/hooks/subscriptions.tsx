@@ -29,6 +29,7 @@ interface StudentsContextType {
   list: (props?: listProps) => void
   excelExport: (props?: listProps) => void
   confirmPayment: (studentId: string, txid: string) => Promise<{ matriculaID: string }>
+  cancelSubscription: (studentId: string, schoolClassID: string, txid?: string) => Promise<void>
   page: number
   changePage: (page: number) => void
   registersPerPage: number
@@ -107,6 +108,10 @@ export function StudentsProvider({ children }: { children: ReactNode }) {
     return response.data as { matriculaID: string }
   }, [])
 
+  const cancelSubscription = useCallback(async (studentId: string, schoolClassID: string, txid?: string) => {
+    await api.post(`/inscriptions/${studentId}/cancel`, { schoolClassID, txid })
+  }, [])
+
   const excelExport = useCallback(async (props?: listProps) => {
     let params = {}
 
@@ -150,6 +155,7 @@ export function StudentsProvider({ children }: { children: ReactNode }) {
         list,
         excelExport,
         confirmPayment,
+        cancelSubscription,
         page,
         changePage,
         registersPerPage,

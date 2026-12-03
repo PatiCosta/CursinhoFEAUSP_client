@@ -122,6 +122,7 @@ export function Subscriptions() {
       case 'CONCLUIDA': return 'green'
       case 'active': return 'blue' 
       case 'canceled': return 'red'
+      case 'CANCELADA': return 'red'
       case 'PENDENTE': return 'yellow'
       default: return 'gray'
     }
@@ -131,7 +132,8 @@ export function Subscriptions() {
     switch (status) {
         case 'CONCLUIDA': return 'Pago'
         case 'active': return 'Ativo'
-        case 'canceled': return 'Cancelado'
+        case 'canceled': return 'Cancelada'
+        case 'CANCELADA': return 'Cancelada'
         case 'PENDENTE': return 'Pendente'
         default: return status || 'Desconhecido'
       }

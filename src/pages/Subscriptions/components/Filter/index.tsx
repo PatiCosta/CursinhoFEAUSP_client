@@ -80,7 +80,8 @@ export function Filter() {
         case 'PENDENTE':
           return 'Pendente'
         case 'canceled':
-          return 'Cancelado'
+        case 'CANCELADA':
+          return 'Cancelada'
         default:
           return val
       }
